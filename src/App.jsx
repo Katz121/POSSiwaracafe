@@ -121,7 +121,7 @@ export default function App() {
     isSyncing, settingsLoaded, syncError, orders, menu, stock, expenses, members, dynamicCategories, beanModifiers, quickExpenses, queueCounter, queueInfo, recipes,
     pinEnabled, vatEnabled, adminPin, redeemPointsThreshold, pointsExpiryMonths, redeemDiscountValue, pointsRewardsEnabled, pointsRewards, ownGlassDiscount, startingCash,
     reviewUrl, shopName, shopAddress, shopPhone, taxId, receiptFooter, receiptPaperWidth, cakeSaleEnabled, cakeSaleCategories, cakeSalePercent, cakeSaleStart, cakeSaleEnd,
-    comboEnabled, comboPercent, spendThreshold, spendDiscount, milkSwapSetting, packagingPresetsSetting
+    comboEnabled, comboPercent, spendThreshold, spendDiscount, milkSwapSetting, packagingPresetsSetting, campModeBackup
   } = usePosData(user, appId);
   // นมโอ๊ตตัดแทนนมวัว · ค่าที่ใช้จริง (ตั้งไว้ หรือค่าเริ่มต้นจากชื่อสต็อก)
   const milkSwap = useMemo(() => resolveMilkSwap(milkSwapSetting, stock), [milkSwapSetting, stock]);
@@ -467,11 +467,11 @@ export default function App() {
     shopName, shopAddress, shopPhone, taxId, receiptFooter, receiptPaperWidth,
     cakeSaleEnabled, cakeSaleCategories, cakeSalePercent, cakeSaleStart, cakeSaleEnd,
     comboEnabled, comboPercent, spendThreshold, spendDiscount,
-    milkSwap, milkSwapSetting, packagingPresetsSetting,
+    milkSwap, milkSwapSetting, packagingPresetsSetting, campModeBackup,
   }), [pinEnabled, vatEnabled, adminPin, redeemPointsThreshold, pointsExpiryMonths,
     redeemDiscountValue, pointsRewardsEnabled, pointsRewards, ownGlassDiscount, aiReady, aiStatus, startingCash,
     reviewUrl, shopName, shopAddress, shopPhone, taxId, receiptFooter, receiptPaperWidth, cakeSaleEnabled, cakeSaleCategories, cakeSalePercent, cakeSaleStart, cakeSaleEnd,
-    comboEnabled, comboPercent, spendThreshold, spendDiscount, milkSwap, milkSwapSetting, packagingPresetsSetting]);
+    comboEnabled, comboPercent, spendThreshold, spendDiscount, milkSwap, milkSwapSetting, packagingPresetsSetting, campModeBackup]);
 
   // ── Shell state ─────────────────────────────────────────────────────────
   const isWide = useMediaQuery('(min-width: 1024px)');

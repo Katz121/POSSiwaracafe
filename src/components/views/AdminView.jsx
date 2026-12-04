@@ -9,6 +9,8 @@ import { getISODate, getOrderDate } from '../../utils/calculations';
 import { seedDatabase } from '../../utils/seedData';
 import { recomputeAllSoldCounts } from '../../utils/menuSales';
 import { queueDayKey } from '../../utils/queueDay';
+import { isCampModeActive, isCampMenuId, CAMP_MENU_SPECS } from '../../utils/campMode';
+import { enterCampMode, restoreNormalMode } from '../../utils/campModeActions';
 import { clearUpsellStats, exportUpsellStats } from '../../services/upsellTracker';
 import { ConfirmModal, PageHeader, useMediaQuery, useToast } from '../ui';
 import { DEFAULT_EXPENSE_CATEGORY, NON_CASH_EXPENSE_CATEGORIES, STOCK_CATEGORIES, getStockCategory } from '../../config/constants';
@@ -65,7 +67,7 @@ export default function AdminView() {
     vatEnabled, pinEnabled, adminPin, redeemPointsThreshold, pointsExpiryMonths, redeemDiscountValue, ownGlassDiscount,
     aiStatus, startingCash, reviewUrl, shopName, shopAddress, shopPhone, taxId, receiptFooter, receiptPaperWidth,
     cakeSaleEnabled, cakeSaleCategories, cakeSalePercent, cakeSaleStart, cakeSaleEnd, comboEnabled, comboPercent,
-    spendThreshold, spendDiscount, pointsRewardsEnabled, pointsRewards, milkSwapSetting, packagingPresetsSetting,
+    spendThreshold, spendDiscount, pointsRewardsEnabled, pointsRewards, milkSwapSetting, packagingPresetsSetting, campModeBackup,
   } = useConfigContext();
   const { adminTab, setAdminTab, runDbAction, aiUtils, lockApp } = useUIContext();
   const params = useRouteParams();
@@ -134,6 +136,21 @@ export default function AdminView() {
   const [quickExpenseToDelete, setQuickExpenseToDelete] = useState(null);
   const [showExportConfirm, setShowExportConfirm] = useState(false);
   const [showSeedConfirm, setShowSeedConfirm] = useState(false);
+  const [campConfirmAction, setCampConfirmAction] = useState(null); // 'enter' | 'restore' | null
+  const [campBusy, setCampBusy] = useState(false);
+
+  const campActive = useMemo(
+    () => isCampModeActive({ categories: dynamicCategories, menu }),
+    [dynamicCategories, menu],
+  );
+  const activeShopMenuCount = useMemo(
+    () => menu.filter((m) => !isCampMenuId(m.id) && m.available !== false).length,
+    [menu],
+  );
+  const activeCampMenuCount = useMemo(
+    () => menu.filter((m) => isCampMenuId(m.id) && m.available !== false).length,
+    [menu],
+  );
 
   // ── Memos ────────────────────────────────────────────────────────────────
   const statsForSelectedDate = useMemo(() => {
@@ -445,6 +462,41 @@ export default function AdminView() {
     toast.success('บันทึกชุดแก้ว/หลอดแล้ว');
   }, 'บันทึกชุดแก้ว/หลอดไม่สำเร็จ');
 
+  const executeCampModeSwitch = async () => {
+    const action = campConfirmAction;
+    setCampConfirmAction(null);
+    if (!action) return;
+    setCampBusy(true);
+    try {
+      const ok = await runDbAction(async () => {
+        if (action === 'enter') {
+          await enterCampMode(db, appId, {
+            categories: dynamicCategories,
+            menu,
+            beanModifiers,
+            existingBackup: campModeBackup,
+          });
+        } else {
+          await restoreNormalMode(db, appId, {
+            backup: campModeBackup,
+            categories: dynamicCategories,
+            menu,
+            beanModifiers,
+          });
+        }
+      }, action === 'enter' ? 'สลับเป็นโหมดงานกาแฟไม่สำเร็จ' : 'คืนค่าร้านปกติไม่สำเร็จ');
+      if (ok) {
+        toast.success(
+          action === 'enter'
+            ? `สลับเป็นโหมดงานกาแฟแล้ว (${CAMP_MENU_SPECS.length} เมนู · 3 หมวด)`
+            : 'คืนค่าร้านปกติเรียบร้อยแล้ว',
+        );
+      }
+    } finally {
+      setCampBusy(false);
+    }
+  };
+
   // ── Render ───────────────────────────────────────────────────────────────
   const draftProps = (tab) => ({ draft: settingsDraft, patch, dirty: dirtyFor(tab), onSave: saveSettings });
 
@@ -474,6 +526,17 @@ export default function AdminView() {
             {...draftProps('shop')}
             vatEnabled={!!vatEnabled}
             onToggleVat={toggleVatSystem}
+            campMode={{
+              active: campActive,
+              busy: campBusy,
+              hasBackup: Boolean(campModeBackup?.categories?.length),
+              backupAt: campModeBackup?.createdAt || null,
+              categoryCount: dynamicCategories.length,
+              activeShopCount: activeShopMenuCount,
+              activeCampCount: activeCampMenuCount,
+              onRequestEnter: () => setCampConfirmAction('enter'),
+              onRequestRestore: () => setCampConfirmAction('restore'),
+            }}
             aiUtils={aiUtils}
             aiStatus={aiStatus}
             onClearAICache={() => { aiUtils?.clearAICache?.(); toast.success('ล้าง Cache สำเร็จ'); }}
@@ -545,6 +608,9 @@ export default function AdminView() {
   const navBadges = { modifiers: brokenModifierCount };
   const statusPills = (
     <>
+      {campActive && (
+        <StatusPill label="งานกาแฟ" on onClick={() => selectTab('shop')} ariaLabel="โหมดงานกาแฟเปิดอยู่ · ไปที่ร้านและใบเสร็จเพื่อคืนค่าร้านปกติ" />
+      )}
       <StatusPill label="VAT" on={!!vatEnabled} onClick={() => selectTab('shop')} ariaLabel={`VAT ${vatEnabled ? 'เปิด' : 'ปิด'}อยู่ · ไปที่ร้านและใบเสร็จ`} />
       <StatusPill label="PIN" on={!!pinEnabled} onClick={() => selectTab('security')} ariaLabel={`PIN ${pinEnabled ? 'เปิด' : 'ปิด'}อยู่ · ไปที่ความปลอดภัย`} />
     </>
@@ -673,6 +739,26 @@ export default function AdminView() {
         confirmText="กู้คืน"
         cancelText="ยกเลิก"
         variant="warning"
+      />
+      <ConfirmModal
+        isOpen={campConfirmAction === 'enter'}
+        onClose={() => setCampConfirmAction(null)}
+        onConfirm={executeCampModeSwitch}
+        title="สลับเป็นโหมดงานกาแฟ?"
+        message={`ระบบจะสำรองหมวดหมู่และเมนูร้านปกติ (${activeShopMenuCount} เมนู) ไว้ก่อน แล้วเปิดเฉพาะเมนูงานกาแฟ ${CAMP_MENU_SPECS.length} รายการ (3 หมวด) โดยไม่แตะราคาเมนูเดิม · ยอดขาย แต้มสมาชิก และสต็อกยังใช้ร่วมกับร้านเดิม`}
+        confirmText="สลับเป็นโหมดงานกาแฟ"
+        cancelText="ยกเลิก"
+        variant="primary"
+      />
+      <ConfirmModal
+        isOpen={campConfirmAction === 'restore'}
+        onClose={() => setCampConfirmAction(null)}
+        onConfirm={executeCampModeSwitch}
+        title="คืนค่าร้านปกติ?"
+        message="ระบบจะซ่อนเมนูงานกาแฟและคืนหมวดหมู่ เมนู ราคา และตัวเลือกเมล็ดกลับเป็นสภาพก่อนออกงานทั้งหมด (ประวัติยอดขายในงานกาแฟจะยังอยู่ครบ)"
+        confirmText="คืนค่าร้านปกติ"
+        cancelText="ยกเลิก"
+        variant="primary"
       />
     </div>
   );

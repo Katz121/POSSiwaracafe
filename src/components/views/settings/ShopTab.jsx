@@ -1,5 +1,5 @@
-import { Download, RotateCcw, Trash2 } from 'lucide-react';
-import { Button, Input } from '../../ui';
+import { Download, RotateCcw, Tent, Trash2 } from 'lucide-react';
+import { Badge, Button, Input } from '../../ui';
 import { AI_OFFLINE_HINT } from '../../../utils/museJobs';
 import { formatBaht, formatNumber } from '../../../utils/format';
 import { NativeSelect, SaveBar, Section, Toggle } from './controls';
@@ -21,17 +21,72 @@ function Stat({ label, value }) {
   );
 }
 
-/** "ร้าน & ใบเสร็จ" · shop info, receipt, VAT, AI (Muse) status + usage. */
+/** "ร้าน & ใบเสร็จ" · camp mode switcher, shop info, receipt, VAT, AI (Muse) status + usage. */
 export default function ShopTab({
   draft, patch, dirty, onSave,
   vatEnabled, onToggleVat,
+  campMode,
   aiUtils, aiStatus, onClearAICache, onExportUpsell, onResetUpsell,
 }) {
   const aiStats = aiUtils?.getApiStats ? aiUtils.getApiStats() : null;
   const upsell = getUpsellStats();
+  const backupTime = campMode?.backupAt
+    ? new Date(campMode.backupAt).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : null;
 
   return (
     <div className="flex flex-col gap-5">
+      {campMode && (
+        <Section
+          title="โหมดงานกาแฟ (Coffee Camp)"
+          description="สลับเมนูหน้าร้านเป็นชุดออกบูธ 19 รายการ (3 หมวด) และกดคืนค่าร้านเดิมได้ทันทีหลังจบงาน · ยอดขาย แต้มสมาชิก และสต็อกรวมกับร้านเดิม"
+          actions={
+            <Badge tone={campMode.active ? 'warn' : 'neutral'} dot>
+              {campMode.active ? 'กำลังเปิดโหมดงานกาแฟ' : 'โหมดร้านปกติ'}
+            </Badge>
+          }
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[var(--radius-sm)] bg-[var(--bg-sunken)] px-4 py-3.5">
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                {campMode.active
+                  ? `เปิดขายเฉพาะเมนูงานกาแฟ (${campMode.activeCampCount} รายการ · ${campMode.categoryCount} หมวด)`
+                  : `หน้าร้านปกติเปิดอยู่ (${campMode.activeShopCount} เมนู · ${campMode.categoryCount} หมวด)`}
+              </p>
+              <p className="text-xs leading-[var(--lh-xs)] text-[var(--text-muted)]">
+                {campMode.active
+                  ? (backupTime
+                    ? `สำรองเมนูร้านเดิมไว้เมื่อ ${backupTime} · กดคืนค่าเมื่อกลับร้านเพื่อเปิดเมนูเดิมทั้งหมด`
+                    : 'ไม่พบข้อมูลสำรองร้านเดิมในระบบ')
+                  : 'ไม่แก้ราคาเมนูเดิม · ระบบจะสำรองสถานะเมนูและหมวดเดิมอัตโนมัติก่อนสลับ'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {campMode.active ? (
+                <Button
+                  variant="primary"
+                  leftIcon={<RotateCcw size={16} />}
+                  loading={campMode.busy}
+                  disabled={!campMode.hasBackup}
+                  onClick={campMode.onRequestRestore}
+                >
+                  คืนค่าร้านปกติ
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  leftIcon={<Tent size={16} />}
+                  loading={campMode.busy}
+                  onClick={campMode.onRequestEnter}
+                >
+                  สลับเป็นโหมดงานกาแฟ
+                </Button>
+              )}
+            </div>
+          </div>
+        </Section>
+      )}
+
       <Section title="ข้อมูลร้านบนใบเสร็จ">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {RECEIPT_FIELDS.map(([field, label, placeholder]) => (

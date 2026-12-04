@@ -12,7 +12,10 @@
     "emu": "firebase emulators:start --only firestore,auth --project siwarapos --config firebase.emu.json",
     "emu:seed": "node scripts/claude-emu-seed.mjs",
     "dev:emu": "vite --mode emulator",
-    "preview:emu": "vite build --mode emulator --outDir dist-emu && vite preview --outDir dist-emu --port 4173"
+    "preview:emu": "vite build --mode emulator --outDir dist-emu && vite preview --outDir dist-emu --port 4173",
+    "camp:status": "node scripts/camp-mode.mjs --status",
+    "camp:enter": "node scripts/camp-mode.mjs --enter",
+    "camp:restore": "node scripts/camp-mode.mjs --restore"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.18",

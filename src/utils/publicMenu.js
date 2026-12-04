@@ -20,8 +20,8 @@ const loadFirestore = () => import('firebase/firestore');
 
 // Fields in config/settings that must NEVER be exposed to customers.
 // (The customer page only needs display + promo config — never the admin PIN,
-//  API key, or the cash float.)
-export const SENSITIVE_SETTINGS_KEYS = ['adminPin', 'geminiApiKey', 'startingCash'];
+//  API key, cash float, or internal camp-mode backup snapshot.)
+export const SENSITIVE_SETTINGS_KEYS = ['adminPin', 'geminiApiKey', 'startingCash', 'campModeBackup'];
 
 export async function publicMenuDocRef(db, appId) {
   const { doc } = await loadFirestore();
